@@ -14,3 +14,13 @@ This is a local release-preparation snapshot. No repository-wide license has bee
 - **Papers**: local PDFs were excluded; citation metadata and links will be added to the final research documentation.
 
 This inventory identifies the sources supplied for the current build; historical reference code and scene assets still require scope checks before a public release.
+
+## C-IPC CPU branch
+
+`external/Codim-IPC-main/` contains the 140 pinned source files enumerated by
+`native/cipc/source_manifest.json`, plus upstream README and Apache-2.0 LICENSE,
+from ipc-sim/Codim-IPC commit `9c6cbe3a5bef09a967ca8d420056adfafdf1fc9a`.
+Original file headers and embedded dependency notices are retained.
+The upstream snapshot is unmodified; `scripts/cipc_prepare_pd.py` produces the
+modified build tree and records all modified hashes in `pd_manifest.json`.
+Kokkos, Cabana and AMGCL are fetched separately at the manifest's pinned commits.

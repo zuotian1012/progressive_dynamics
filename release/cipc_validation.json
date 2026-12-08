@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-08",
+  "branch": "cipc",
+  "base_commit": "ed49c6b1fbe8ca83e8631bb75523c118d315863a",
+  "tests": {
+    "cipc": 28,
+    "intrinsic_planar": 4,
+    "atomic_json": 3,
+    "solver_log": 3,
+    "total": 38,
+    "failed": 0,
+    "skipped": 0
+  },
+  "native_intrinsic_build": "passed: MSVC Release",
+  "native_intrinsic_self_test": "passed",
+  "staged_upstream_sha256_verified_files": 140,
+  "python_syntax_checked_files": 104,
+  "linux_jgsl_rebuilt": false,
+  "full_simulations_rerun": false,
+  "notes": [
+    "Historical native simulation results are documented separately.",
+    "Large inputs, output trajectories, videos and binaries are not included.",
+    "Portable paths retained for the release checkout; upstream dependency commits pinned."
+  ]
+}

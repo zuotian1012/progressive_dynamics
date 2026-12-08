@@ -13,9 +13,9 @@ from scipy.sparse import coo_matrix,save_npz
 from .prolongation import Hierarchy
 from .expansion_history import ExpansionHistory
 
-DEFAULT_EXECUTABLE = Path(__file__).resolve().parents[1] / 'build/intrinsic/Release/intrinsic_builder.exe'
+DEFAULT_BUILDER = Path(__file__).resolve().parents[1] / 'build/intrinsic/Release/intrinsic_builder.exe'
 
-def prepare(output,targets,input_path=None,executable=DEFAULT_EXECUTABLE,
+def prepare(output,targets,input_path=None,executable=DEFAULT_BUILDER,
             quadric='probabilistic',normal_stddev=.01,position_stddev_relative=.01,contact_clearance=.0002,
             scene527_transform=False,lock_boundary=False):
     from shirt_demo.assets import read_obj,BUNDLE
@@ -64,6 +64,17 @@ def prepare(output,targets,input_path=None,executable=DEFAULT_EXECUTABLE,
             np.save(output/f'anchors_{k}_{count-1}.npy',finest)
         else:direct.append(None)
     h=Hierarchy(rests,topologies,maps,adjacent,direct)
+    # Check the uncorrected map: PSQ rest recovery alone hides mapping drift.
+    normal=np.cross(rest[faces[0,1]]-rest[faces[0,0]],rest[faces[0,2]]-rest[faces[0,0]])
+    normal/=np.linalg.norm(normal)
+    scale=float(np.linalg.norm(np.ptp(rest,axis=0)))
+    planar=bool(np.max(np.abs((rest-rest[faces[0,0]])@normal)) <= 1e-12*scale)
+    linear_errors=[]
+    for p in [*h.adjacent,*h.to_finest]:
+        residual=float(np.linalg.norm(p.U@p.coarse_rest-p.fine_rest,axis=1).max())
+        linear_errors.append(residual)
+        if planar and residual > 1e-10*scale:
+            raise ValueError(f'Planar intrinsic map fails physical-coordinate reconstruction: {residual:.17g} m')
     expansion_checks=[]
     for k in range(count-1):
         source_history=output/'raw'/f'expansion_{count-1-k}.json'
@@ -100,6 +111,8 @@ def prepare(output,targets,input_path=None,executable=DEFAULT_EXECUTABLE,
               'quadric_reference_sha256':hashlib.sha256((Path(__file__).resolve().parents[1]/'third_party/probabilistic_quadrics/probabilistic-quadrics.hh').read_bytes()).hexdigest(),
               'source_commit':'adc49abe10a97200a3a5735bd370e98560091a37',
               'original_finest_topology_preserved':True,'nearest_point_mapping':False,
+              'planar_input':planar,'linear_rest_error_max_m':max(linear_errors),
+              'linear_rest_errors_adjacent_then_direct_m':linear_errors,
               'targets_fine_to_coarse':targets,'construction_seconds':seconds,'levels':checks,
               'expansion_histories':expansion_checks,
               'nonintersecting_rest_hierarchy':not any(c['rest_self_intersections'] for c in checks),
@@ -112,7 +125,7 @@ def prepare(output,targets,input_path=None,executable=DEFAULT_EXECUTABLE,
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--targets',type=int,nargs='+',default=[4000,1000]);p.add_argument('--input',type=Path)
-    p.add_argument('--executable',type=Path,default=DEFAULT_EXECUTABLE)
+    p.add_argument('--executable',type=Path,default=DEFAULT_BUILDER)
     p.add_argument('--quadric',choices=('ordinary','probabilistic'),default='probabilistic')
     p.add_argument('--normal-stddev',type=float,default=.01)
     p.add_argument('--position-stddev-relative',type=float,default=.01)

@@ -41,3 +41,5 @@ Thumbs.db
 # Additional native build artifacts
 *.pyd
 .xmake/
+
+.venv-cipc/

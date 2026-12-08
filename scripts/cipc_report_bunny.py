@@ -1,5 +1,6 @@
 """Audit and visualize accepted native C-IPC frames, never unwritten states."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import numpy as np
@@ -20,7 +21,7 @@ def vertices(path):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('root',type=Path)
-    p.add_argument('--assets',type=Path,default=Path('output/bunny_paper_assets'))
+    p.add_argument('--assets',type=Path,help='Asset location override when moving between Windows and WSL')
     p.add_argument('--accepted-prefix',action='store_true')
     p.add_argument('--frames',type=int,default=61)
     a=p.parse_args();root=a.root
@@ -31,7 +32,14 @@ def main():
     steps=[json.loads(s) for s in (root/'steps.jsonl').read_text().splitlines()][:count]
     if len(steps)!=count or any(s['step']!=i+1 or not s['converged'] or max(s['last_three_rms_velocity_decrements'])>1e-4 for i,s in enumerate(steps)):
         raise ValueError('Invalid accepted step log')
-    cloth=np.load(a.assets/'mesh_7.npz');bunny=np.load(a.assets/'bunny.npz')
+    manifest=meta['input_manifest']
+    assets=a.assets or Path(manifest['source'])
+    for name in ('cloth','bunny'):
+        item=manifest['meshes'][name]
+        if hashlib.sha256((assets/item['source_file']).read_bytes()).hexdigest()!=item['source_sha256']:
+            raise ValueError(f'Report assets differ from simulation input: {name}')
+    cloth=np.load(assets/manifest['meshes']['cloth']['source_file'])
+    bunny=np.load(assets/manifest['meshes']['bunny']['source_file'])
     rest,faces=cloth['vertices'],cloth['faces'];bv,bf=bunny['vertices'],bunny['faces']
     dm=np.stack((rest[faces[:,1],:2]-rest[faces[:,0],:2],rest[faces[:,2],:2]-rest[faces[:,0],:2]),axis=2)
     inv=np.linalg.inv(dm)

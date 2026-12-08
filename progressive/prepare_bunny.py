@@ -12,7 +12,7 @@ import numpy as np
 import trimesh
 from cloth.mesh import grid
 from shirt_demo.assets import read_obj
-from .prepare_intrinsic import prepare
+from .prepare_intrinsic import prepare, DEFAULT_BUILDER
 from .runtime import numerical_threads
 
 
@@ -36,7 +36,7 @@ def transformed_bunny(source,height):
 
 
 def prepare_scene(output,profile='debug',source=SOURCE,segments=None,targets=None,
-                  height=.5,width=1.,clearance=.1,offset=(.18,0.)):
+                  height=.5,width=1.,clearance=.1,offset=(.18,0.),executable=DEFAULT_BUILDER,lock_boundary=False):
     output=Path(output)
     if output.exists() and any(output.iterdir()):raise ValueError('Refusing nonempty bunny asset directory')
     if min(height,width,clearance)<=0:raise ValueError('Geometry dimensions and clearance must be positive')
@@ -57,7 +57,7 @@ def prepare_scene(output,profile='debug',source=SOURCE,segments=None,targets=Non
     with cloth_source.open('w',encoding='ascii') as stream:
         for vertex in positions:stream.write('v '+' '.join(f'{a:.17g}' for a in vertex)+'\n')
         for face in cloth.faces:stream.write('f '+' '.join(str(int(i)+1) for i in face)+'\n')
-    prepare(output,targets,cloth_source,contact_clearance=.00007)
+    prepare(output,targets,cloth_source,contact_clearance=.00007,executable=executable,lock_boundary=lock_boundary)
     np.savez_compressed(output/'bunny.npz',vertices=bunny,faces=bunny_faces)
     manifest_path=output/'manifest.json'
     manifest=json.loads(manifest_path.read_text(encoding='utf-8'))
@@ -99,9 +99,11 @@ def main():
     p.add_argument('--cloth-width',type=float,default=1.)
     p.add_argument('--clearance',type=float,default=.1)
     p.add_argument('--offset',type=float,nargs=2,default=(.18,0.))
+    p.add_argument('--executable',type=Path,default=DEFAULT_BUILDER)
+    p.add_argument('--lock-boundary',action='store_true')
     a=p.parse_args()
     with numerical_threads(1):
-        prepare_scene(a.output,a.profile,a.bunny,a.segments,a.targets,a.bunny_height,a.cloth_width,a.clearance,a.offset)
+        prepare_scene(a.output,a.profile,a.bunny,a.segments,a.targets,a.bunny_height,a.cloth_width,a.clearance,a.offset,a.executable,a.lock_boundary)
 
 
 if __name__=='__main__':main()

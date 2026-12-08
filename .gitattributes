@@ -18,3 +18,6 @@
 # These source snapshots have byte-level provenance manifests. Preserve their
 # bytes across Git checkouts even when a contributor enables core.autocrlf.
 /third_party/** -text
+
+# Keep pinned C-IPC byte hashes identical on Windows and Linux.
+external/Codim-IPC-main/** -text

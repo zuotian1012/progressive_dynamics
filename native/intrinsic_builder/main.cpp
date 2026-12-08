@@ -64,7 +64,8 @@ int main(int argc,char** argv) {
         std::ofstream settings(output/"metric.json");
         settings<<std::setprecision(17)<<"{\"quadric\":\""<<(pd_metric::probabilistic?"probabilistic":"ordinary")
                 <<"\",\"normal_stddev\":"<<pd_metric::normal_stddev<<",\"position_stddev_relative\":"<<pd_metric::position_stddev_relative
-                <<",\"lock_boundary\":"<<(pd_metric::lock_boundary?"true":"false")<<"}\n";
+                <<",\"lock_boundary\":"<<(pd_metric::lock_boundary?"true":"false")
+                <<",\"material_boundary\":\"polygon_preserving\",\"planar_parameterization\":\"shared_physical_frame\",\"query_outside\":\"reject\"}\n";
         MatrixXd V; MatrixXi F;
         if(!igl::readOBJ(argv[1],V,F)) throw std::runtime_error("Cannot read input mesh");
         if(!V.allFinite() || F.cols()!=3) throw std::runtime_error("Need finite triangle mesh");

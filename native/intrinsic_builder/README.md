@@ -1,3 +1,5 @@
+> CIPC release: use the portable build commands in the repository README (`build/intrinsic`, bundled `third_party` dependencies). Absolute paths below are historical experiment records.
+
 # Intrinsic hierarchy preprocessing adapter
 
 This separate command-line executable calls the public implementation of
@@ -8,7 +10,7 @@ Jacobson (2021), which is the intrinsic mapping work referenced by PSQ.
 - Pinned commit: `adc49abe10a97200a3a5735bd370e98560091a37`
 - Its libigl submodule: `70d2abaa53616af35c7857bf8f52c8a234f150ff`
 - Eigen: 3.4.0.
-- Original license: GPL-3.0, preserved in `third_party/surface_multigrid/LICENSE`.
+- Original license: GPL-3.0, preserved in `external/surface_multigrid_code/LICENSE`.
 - This linked adapter is marked GPL-3.0-or-later. No project-wide license for
   unrelated source files or the shirt assets is implied.
 
@@ -19,9 +21,24 @@ coarse triangle indices. These maps are not nearest-point interpolation.
 the external checkout remains unchanged. The linked target uses this copy in
 place of the original `SSP_qslim.cpp`.
 
+The current adapter also preserves polygonal material boundaries. Mixed
+interior/boundary collapses keep the original boundary point; straight boundary
+edges use a segment-constrained quadric optimum; corners remain fixed and
+interior chords joining boundary vertices are rejected. `joint_lscm_planar.cpp`
+uses a shared physical plane frame for coplanar patches and checks coverage and
+orientation, retaining the upstream triangle-quality gates. Curved patches
+still use the upstream joint LSCM. `query_fine_to_coarse_checked.cpp` rejects
+out-of-domain queries instead of clipping substantial negative weights.
+All local overrides leave the external checkout unchanged.
+
+Python preprocessing separately checks `U @ coarse_rest == fine_rest` for
+planar input, including composed maps. PSQ offset recovery is not a substitute
+for this check. Rebuild the default executable before creating new assets;
+historical assets and binaries are not migrated automatically.
+
 The default metric adds uncertainty to each classical face plane using
 [Trettner and Kobbelt's reference implementation](https://github.com/Philip-Trettner/probabilistic-quadrics).
-Its MIT license is retained in `third_party/probabilistic_quadrics`.
+Its MIT license is retained in `external/probabilistic-quadrics-master`.
 The downloaded branch archive is identified by the reference header SHA-256
 `3e80a263705920b6900bda815887119fa989ada04fe14991127d7bd073a9365c`,
 not an asserted pinned Git commit. Classical boundary terms and the original
@@ -45,21 +62,26 @@ then saves `expansion_i_j.json` and dependency-color statistics with the assets.
 The runtime CPU safe expansion lives in `progressive/safe_expansion.py`; see
 [`docs/SAFE_EXPANSION.md`](../../docs/SAFE_EXPANSION.md) for scope and validation.
 
-Release build (dependency source is included in `third_party/`):
+Example Windows build after fetching the pinned source and libigl submodule:
 
 ```powershell
-cmake -S native/intrinsic_builder -B build/intrinsic -G "Visual Studio 17 2022" -A x64
-cmake --build build/intrinsic --config Release --parallel 2
-build/intrinsic/Release/intrinsic_builder.exe --self-test
-python -m progressive.prepare_intrinsic --input tests/fixtures/intrinsic_expansion/mesh_0.obj --targets 12 --output output/my_intrinsic_assets
+cmake -S native/intrinsic_builder -B output/intrinsic_planar_fix_build -G "Visual Studio 17 2022" "-DIGL_ROOT=C:/Users/zuotian/Desktop/zengruotian/progressive_dynamics/external/libigl-70d2abaa53616af35c7857bf8f52c8a234f150ff"
+cmake --build output/intrinsic_planar_fix_build --config Release --parallel 4
+output/intrinsic_planar_fix_build/Release/intrinsic_builder.exe --self-test
+.venv/Scripts/python.exe -m progressive.prepare_intrinsic --targets 1000 --quadric probabilistic --contact-clearance 0.0002 --output output/my_intrinsic_assets
+.venv/Scripts/python.exe -m unittest tests.test_intrinsic_planar -v
 ```
 
-The following results describe the original experiment workspace, not bundled data:
+The explicit libigl directory above is the archive for the same pinned commit,
+downloaded from GitHub codeload after the submodule network fetch failed.
+If the submodule is populated, omit `IGL_ROOT` to use it instead. Adjust absolute
+paths for another checkout. CMake uses `external/eigen-3.4.0` by default.
 
 The current probabilistic two-level shirt (`output/shirt_paper_2level`) has
 533/4090 vertices and 1000/8000 faces, nonzero PSQ offsets, unchanged finest
 topology, and passes rest self-intersection and 0.2 mm clearance checks.
-Ordinary mode reproduces the historical 534/4090 hierarchy and U exactly.
+Historical ordinary mode produced a 534/4090 hierarchy. New boundary constraints
+can change mesh counts and weights; historical results do not certify a new build.
 
 The probabilistic three-level attempt (`output/shirt_paper_3level`) has no rest
 self-intersections but its middle layer has only 0.017519 mm clearance, below

@@ -25,6 +25,8 @@ def main():
     p.add_argument('--steps', type=int, default=400)
     p.add_argument('--threads', type=int, default=8)
     a = p.parse_args()
+    if a.steps < 1 or a.threads < 1:
+        p.error('steps and threads must be positive')
     out = a.output.resolve()
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f'Refusing to overwrite {out}')
@@ -34,8 +36,9 @@ def main():
     for name, meta in input_manifest['meshes'].items():
         if hashlib.sha256((inputs/(name+'.obj')).read_bytes()).hexdigest() != meta['obj_sha256']:
             raise RuntimeError(f'Input hash mismatch: {name}')
-    if input_manifest['meshes']['cloth']['vertices'] != 90000:
-        raise ValueError('This driver requires the actual 90K finest mesh')
+    cloth_vertices = input_manifest['meshes']['cloth']['vertices']
+    if cloth_vertices < 3:
+        raise ValueError('Cloth must have at least three vertices')
     os.environ['OMP_NUM_THREADS'] = str(a.threads)
     os.environ['OPENBLAS_NUM_THREADS'] = str(a.threads)
     os.environ['OMP_PROC_BIND'] = 'false'
@@ -49,7 +52,10 @@ def main():
         'source_commit': '9c6cbe3a5bef09a967ca8d420056adfafdf1fc9a',
         'binary': str(binary), 'binary_sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
         'pid': os.getpid(), 'started_utc': datetime.now(timezone.utc).isoformat(),
-        'cloth_vertices': 90000, 'steps': a.steps, 'completed_steps': 0, 'completed': False,
+        'cloth_vertices': cloth_vertices, 'steps': a.steps, 'completed_steps': 0, 'completed': False,
+        'method': 'direct', 'level': input_manifest.get('level', 7),
+        'elastic_model': 'native current-level shell; no PSQ proxy',
+        'ground': False, 'progressive_algorithm': False,
         'status': 'initializing', 'dt': .01, 'requested_physical_time': a.steps*.01,
         'threads': a.threads, 'input_manifest': input_manifest,
         'material': {'density':200., 'young':30000., 'poisson':.3, 'thickness':.00007},
@@ -59,6 +65,8 @@ def main():
         'newton': {'tolerance':1e-4, 'norm':'native RMS velocity decrement; maximum of last three iterations',
                    'iteration_cap':'upstream default (no injected cap)', 'preview_early_stop':False},
         'limitations': ['Reconstructed PD++ bunny inputs, not authenticated author scene',
+            'Single-level Direct only; PSQ and PD/PD++ coupling are not implemented in this driver',
+            'No ground plane; do not compare directly with ground-enabled libuipc runs',
             'Material and contact activation are declared local assumptions',
             '4 s is chosen observation duration, not recovered author duration',
             'Native contact stiffness and solver behavior differ from previous Python implementation'],

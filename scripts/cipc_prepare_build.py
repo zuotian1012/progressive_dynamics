@@ -73,8 +73,8 @@ def prepare(project, base):
         print(f'Dependency ready: {name} {commit}', flush=True)
         return name, {'repository': repo, 'commit': commit, 'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest()}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        manifest['dependencies'] = dict(pool.map(dep, [('kokkos','kokkos/kokkos','3.1.01'),
-                         ('cabana','Liby99/Cabana','master'), ('amgcl','ddemidov/amgcl','master')]))
+        manifest['dependencies'] = dict(pool.map(dep, [('kokkos', 'kokkos/kokkos', '7933c2e4b9c83a4d99101acbf2ae06a1115f50d5'),
+                         ('cabana', 'Liby99/Cabana', 'c33c8a00b42560129e9953eac0d0f4109624c90d'), ('amgcl', 'ddemidov/amgcl', 'c68350ec0175d0d2b5f6ecbaf56ea510d6b14216')]))
     (base/'source_manifest.json').write_text(json.dumps(manifest, indent=2))
     shutil.copy2(base/'source_manifest.json', project/'native/cipc/source_manifest.json')
     print(f'Verified {len(verified)} upstream source files; no solver edits.', flush=True)

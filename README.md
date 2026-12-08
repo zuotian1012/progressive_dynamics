@@ -1,3 +1,13 @@
+# Progressive Dynamics — C-IPC version
+
+此 `cipc` 分支同步截至 2026-12-08 的原生 C-IPC CPU 版 PD / PD++ 复现：PSQ 代理能量与梯度、当前层原生投影 Hessian、Semi / Full / VelPro 更新、粗层预览退出，以及兔子、幕布、旋转球、浅盆、圆环、扭转和平板对照脚本。
+
+**开始使用：[C-IPC 分支构建与验证](docs/CIPC_RELEASE.md)**。核心 C-IPC 源码按固定提交随仓库提供，第三方许可保留。此次发布验证通过 28 项 C-IPC Python 回归；历史完整场景记录见 [实现记录](docs/CIPC_PROGRESSIVE.md)，并非本次重新运行全部长时仿真。`output/` 中的大型轨迹、视频、二进制和机器环境未上传；历史文档的这些相对链接仅适用于原实验工作区。
+
+以下保留原 main 分支的通用项目和 libuipc 发布说明。
+
+---
+
 # Progressive Dynamics for Cloth and Shells
 
 布料渐进动力学研究实现：**非线性 PSQ 延拓、层级生成与安全展开、Semi / Full / VelPro 时间更新，以及修改后的 libuipc CUDA 后端**。

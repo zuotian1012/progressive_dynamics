@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Adapted from Liu et al., surface_multigrid_code adc49abe10a97200a3a5735bd370e98560091a37.
-// Only the probabilistic metric addition below differs from the author source.
+// Local probabilistic metric and material-boundary placement constraints.
 #include "SSP_qslim.h"
 #include "probabilistic_metric.h"
+#include "boundary_placement.h"
 
 bool SSP_qslim(
     const Eigen::MatrixXd & V,
@@ -58,6 +59,46 @@ bool SSP_qslim(
   decimate_post_collapse_func      post_collapse;
   SSP_qslim_optimal_collapse_edge_callbacks(
     E,quadrics,v1,v2, cost_and_placement, pre_collapse,post_collapse);
+  auto boundary=material_boundary(V,F);
+  const auto unconstrained=cost_and_placement;
+  cost_and_placement=[boundary,unconstrained,&quadrics](const int e,const Eigen::MatrixXd& V,
+    const Eigen::MatrixXi& F,const Eigen::MatrixXi& edges,const Eigen::VectorXi& EMAP,
+    const Eigen::MatrixXi& EF,const Eigen::MatrixXi& EI,double& cost,Eigen::RowVectorXd& p) {
+    int a=edges(e,0),b=edges(e,1),infinity=V.rows()-1;
+    p=Eigen::RowVector3d::Zero();cost=std::numeric_limits<double>::infinity();
+    if(a==infinity || b==infinity)return;
+    const auto fa=(*boundary)[a],fb=(*boundary)[b];
+    if(!fa.boundary && !fb.boundary){unconstrained(e,V,F,edges,EMAP,EF,EI,cost,p);return;}
+    auto q=quadrics[a]+quadrics[b];
+    const auto& A=std::get<0>(q);const auto& linear=std::get<1>(q);
+    if(fa.boundary && fb.boundary) {
+      bool on_edge=false;
+      for(int side=0;side<2;++side)if(EF(e,side)>=0)
+        for(int j=0;j<3;++j)on_edge|=F(EF(e,side),j)==infinity;
+      if(!on_edge || (fa.corner && fb.corner))return;
+      if(fa.corner || fb.corner)p=V.row(fa.corner?a:b);
+      else {
+        Eigen::RowVector3d d=V.row(b)-V.row(a);
+        double denom=d.dot(d*A);
+        double t=denom>0 ? -d.dot(V.row(a)*A+linear)/denom : .5;
+        p=V.row(a)+std::clamp(t,0.,1.)*d;
+      }
+    } else p=V.row(fa.boundary?a:b);
+    cost=p.dot(p*A)+2*p.dot(linear)+std::get<2>(q);
+    if(!std::isfinite(cost))cost=std::numeric_limits<double>::infinity();
+  };
+  const auto update_quadrics=post_collapse;
+  post_collapse=[boundary,update_quadrics,&v1,&v2](const auto& V,const auto& F,const auto& E,
+    const auto& EMAP,const auto& EF,const auto& EI,const auto& Q,const auto& EQ,const auto& C,
+    int e,int e1,int e2,int f1,int f2,bool collapsed) {
+    update_quadrics(V,F,E,EMAP,EF,EI,Q,EQ,C,e,e1,e2,f1,f2,collapsed);
+    if(collapsed) {
+      MaterialBoundary next;
+      next.boundary=(*boundary)[v1].boundary || (*boundary)[v2].boundary;
+      next.corner=(*boundary)[v1].corner || (*boundary)[v2].corner;
+      (*boundary)[std::min(v1,v2)]=next;
+    }
+  };
   // Optional fixed material boundary for controlled displacement experiments.
   // Never collapse an edge incident on a boundary node, so positions and IDs
   // of all original boundary vertices survive every hierarchy level.
